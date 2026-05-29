@@ -1,6 +1,6 @@
 # Pixdrawer Server
 
-Local-first photo server for Pixdrawer. It lets the iPhone app upload selected photos and videos to a Mac or trusted home server, browse server folders, recreate albums, and import media back later.
+Local-first photo server for Pixdrawer. It stores selected photos and videos on a machine the user controls, browses server folders, recreates albums, and imports media back later.
 
 Status: early CLI/API prototype.
 
@@ -8,8 +8,8 @@ Status: early CLI/API prototype.
 
 Pixdrawer should never require users to give their photo library to a third-party cloud. This server is designed to run on hardware the user controls:
 
-- a Mac on the same Wi-Fi,
-- a NAS or home server,
+- a Mac helper app that talks to this localhost server,
+- a NAS or home server with its own secure local service,
 - or a future packaged desktop/helper install.
 
 The iOS app remains private. This server is public so users can inspect what runs on their machine.
@@ -17,7 +17,6 @@ The iOS app remains private. This server is public so users can inspect what run
 ## Requirements
 
 - Node.js 20 or newer.
-- A trusted local network if connecting from an iPhone.
 - A writable data directory for media and metadata.
 
 ## Install For Development
@@ -31,28 +30,31 @@ npm test
 
 ## Run
 
+Guided setup:
+
+```sh
+npm run dev -- setup
+```
+
+When installed globally or through Homebrew:
+
+```sh
+pixdrawer-server setup
+pixdrawer-server
+```
+
+The wizard writes `~/.pixdrawer-server/config.json`, creates the storage folder, prints the local API URL, and generates a bearer token if needed. The server binds to `127.0.0.1`; it does not open a Wi-Fi/LAN port.
+
 Local-only:
 
 ```sh
 npm run dev -- --token pixdrawer-dev
 ```
 
-LAN test from an iPhone:
-
-```sh
-npm run dev -- --host 0.0.0.0 --token pixdrawer-dev
-```
-
-Find the Mac Wi-Fi address:
-
-```sh
-ipconfig getifaddr en0
-```
-
-Configure Pixdrawer with:
+Local test:
 
 ```text
-Server URL: http://<mac-ip>:8787/api/v1
+Server URL: http://127.0.0.1:8787/api/v1
 Bearer token: pixdrawer-dev
 ```
 
@@ -70,6 +72,7 @@ PORT
 PIXDRAWER_TOKEN
 PIXDRAWER_DATA_DIR
 PIXDRAWER_API_PREFIX
+PIXDRAWER_CONFIG
 ```
 
 If no token is provided, the server generates a temporary token at startup. Use an explicit token for real use so the iPhone can reconnect later.

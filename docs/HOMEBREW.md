@@ -5,7 +5,8 @@ Target user install:
 ```sh
 brew tap murilloarturo/pixdrawer
 brew install pixdrawer-server
-pixdrawer-server --host 0.0.0.0 --token <long-token>
+pixdrawer-server setup
+pixdrawer-server
 ```
 
 Recommended repository split:

@@ -4,7 +4,7 @@ These instructions are the shared source of truth for AI agents working on `pixd
 
 ## Project Purpose
 
-`pixdrawer-server` is the local-first companion server for the Pixdrawer iOS app. It runs on a user's Mac, NAS, or trusted home machine, exposes a Bearer-token REST API, and stores only the media and metadata that the user explicitly uploads from Pixdrawer.
+`pixdrawer-server` is the local-first companion server for the Pixdrawer iOS app. It runs on a user's Mac or trusted home machine, exposes a Bearer-token REST API on localhost only, and stores only the media and metadata that the user explicitly uploads from Pixdrawer.
 
 ## Architecture
 
@@ -14,7 +14,7 @@ These instructions are the shared source of truth for AI agents working on `pixd
 - Keep argument and environment parsing in `src/config.ts` and `src/cli.ts`.
 - Keep tests in `test/`.
 - Keep user-facing protocol and install docs in `docs/`.
-- Do not add cloud upload behavior. This server is local/LAN first unless the user explicitly asks for a remote deployment mode.
+- Do not add cloud upload behavior. This server is localhost-first and should not open LAN ports.
 
 ## Commands
 
@@ -24,22 +24,16 @@ npm run build
 npm test
 npm run lint
 npm run format:check
+npm run dev -- setup
 npm run dev -- --token pixdrawer-dev --host 127.0.0.1
 ```
-
-To test with an iPhone on the same Wi-Fi:
-
-```sh
-npm run dev -- --host 0.0.0.0 --token pixdrawer-dev
-```
-
-Then configure Pixdrawer with `http://<mac-ip>:8787/api/v1`.
 
 ## Security Rules
 
 - Require a Bearer token for API routes.
-- Default binding should stay local-only (`127.0.0.1`) unless the user opts into LAN access.
-- Never log bearer tokens except the generated temporary token at startup.
+- Binding must stay localhost-only (`127.0.0.1`, `localhost`, or `::1`). Do not bind to `0.0.0.0` or a LAN IP in this CLI.
+- Keep the setup wizard friendly for non-technical users. It should explain that the server stays on this machine, create a config file, print the local API URL, and avoid jargon where possible.
+- Never log bearer tokens except during explicit setup output or the generated temporary token at startup.
 - Never store secrets in source control.
 - Do not add external network calls for media upload, telemetry, analytics, or indexing without explicit user approval.
 - Normalize folder paths and avoid filesystem path traversal.

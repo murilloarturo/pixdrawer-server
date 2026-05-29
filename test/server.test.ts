@@ -17,6 +17,7 @@ test("serves the Pixdrawer REST contract", async () => {
     dataDir,
     apiPrefix: "/api/v1",
     maxBodyBytes: 1024 * 1024,
+    configPath: path.join(dataDir, "config.json"),
   };
   const { server } = await createPixdrawerServer(config);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

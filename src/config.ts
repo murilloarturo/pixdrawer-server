@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ServerConfig, VERSION } from "./types.js";
+import { ServerConfig, ServerConfigFile, VERSION } from "./types.js";
 
 const DEFAULT_PORT = 8787;
 const DEFAULT_API_PREFIX = "/api/v1";
 const DEFAULT_MAX_BODY_BYTES = 1024 * 1024 * 1024;
+const DEFAULT_DATA_DIR = "~/.pixdrawer-server";
+const DEFAULT_CONFIG_PATH = "~/.pixdrawer-server/config.json";
+const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 
 export interface ParsedConfig {
   config: ServerConfig;
@@ -20,30 +24,51 @@ export function parseConfig(
   const args = parseArgs(argv);
   const shouldPrintHelp = Boolean(args.help);
   const shouldPrintVersion = Boolean(args.version);
+  const configPath = resolvePath(
+    stringArg(args.config) ?? env.PIXDRAWER_CONFIG ?? DEFAULT_CONFIG_PATH,
+  );
+  const fileConfig = loadConfigFile(configPath);
 
-  const rawToken = stringArg(args.token) ?? env.PIXDRAWER_TOKEN;
+  const rawToken =
+    stringArg(args.token) ?? env.PIXDRAWER_TOKEN ?? fileConfig.token;
   const generatedToken = !rawToken;
   const token = rawToken ?? randomUUID();
 
+  const host = normalizeHost(
+    stringArg(args.host) ??
+      env.PIXDRAWER_HOST ??
+      env.HOST ??
+      fileConfig.host ??
+      "127.0.0.1",
+  );
+
   const config: ServerConfig = {
-    host: stringArg(args.host) ?? env.PIXDRAWER_HOST ?? env.HOST ?? "127.0.0.1",
-    port: numberArg(args.port) ?? numberFromEnv(env.PORT) ?? DEFAULT_PORT,
+    host,
+    port:
+      numberArg(args.port) ??
+      numberFromEnv(env.PORT) ??
+      fileConfig.port ??
+      DEFAULT_PORT,
     token,
     generatedToken,
     dataDir: resolvePath(
       stringArg(args["data-dir"]) ??
         env.PIXDRAWER_DATA_DIR ??
-        "~/.pixdrawer-server",
+        fileConfig.dataDir ??
+        DEFAULT_DATA_DIR,
     ),
     apiPrefix: normalizeApiPrefix(
       stringArg(args["api-prefix"]) ??
         env.PIXDRAWER_API_PREFIX ??
+        fileConfig.apiPrefix ??
         DEFAULT_API_PREFIX,
     ),
     maxBodyBytes:
       numberArg(args["max-body-bytes"]) ??
       numberFromEnv(env.PIXDRAWER_MAX_BODY_BYTES) ??
+      fileConfig.maxBodyBytes ??
       DEFAULT_MAX_BODY_BYTES,
+    configPath,
   };
 
   return { config, shouldPrintHelp, shouldPrintVersion };
@@ -56,17 +81,21 @@ Usage:
   pixdrawer-server [options]
 
 Options:
-  --host <host>              Bind host. Defaults to 127.0.0.1.
+  --host <host>              Bind host. Only localhost bindings are supported. Defaults to 127.0.0.1.
   --port <port>              Port. Defaults to 8787.
   --token <token>            Bearer token. If omitted, a temporary token is generated.
   --data-dir <path>          Storage directory. Defaults to ~/.pixdrawer-server.
+  --config <path>            Config file. Defaults to ~/.pixdrawer-server/config.json.
   --api-prefix <path>        API prefix. Defaults to /api/v1.
   --max-body-bytes <bytes>   Max upload request body. Defaults to 1 GiB.
   --help                     Show this help.
   --version                  Show version.
 
 Environment:
-  PIXDRAWER_HOST, PORT, PIXDRAWER_TOKEN, PIXDRAWER_DATA_DIR, PIXDRAWER_API_PREFIX
+  PIXDRAWER_CONFIG, PIXDRAWER_HOST, PORT, PIXDRAWER_TOKEN, PIXDRAWER_DATA_DIR, PIXDRAWER_API_PREFIX
+
+Setup:
+  pixdrawer-server setup
 `;
 }
 
@@ -121,6 +150,16 @@ function resolvePath(value: string): string {
   return path.resolve(value);
 }
 
+function normalizeHost(value: string): string {
+  const host = value.trim() || "127.0.0.1";
+  if (!LOCAL_HOSTS.has(host)) {
+    throw new Error(
+      "Pixdrawer Server only binds to localhost. Use 127.0.0.1, localhost, or ::1.",
+    );
+  }
+  return host;
+}
+
 function normalizeApiPrefix(value: string): string {
   let prefix = value.trim() || DEFAULT_API_PREFIX;
   if (!prefix.startsWith("/")) prefix = `/${prefix}`;
@@ -128,4 +167,27 @@ function normalizeApiPrefix(value: string): string {
     prefix = prefix.slice(0, -1);
   }
   return prefix;
+}
+
+function loadConfigFile(configPath: string): ServerConfigFile {
+  if (!existsSync(configPath)) return {};
+  const parsed = JSON.parse(
+    readFileSync(configPath, "utf8"),
+  ) as ServerConfigFile;
+  return {
+    host: typeof parsed.host === "string" ? parsed.host : undefined,
+    port:
+      typeof parsed.port === "number" && Number.isSafeInteger(parsed.port)
+        ? parsed.port
+        : undefined,
+    token: typeof parsed.token === "string" ? parsed.token : undefined,
+    dataDir: typeof parsed.dataDir === "string" ? parsed.dataDir : undefined,
+    apiPrefix:
+      typeof parsed.apiPrefix === "string" ? parsed.apiPrefix : undefined,
+    maxBodyBytes:
+      typeof parsed.maxBodyBytes === "number" &&
+      Number.isSafeInteger(parsed.maxBodyBytes)
+        ? parsed.maxBodyBytes
+        : undefined,
+  };
 }

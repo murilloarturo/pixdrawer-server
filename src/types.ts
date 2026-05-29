@@ -8,6 +8,16 @@ export interface ServerConfig {
   dataDir: string;
   apiPrefix: string;
   maxBodyBytes: number;
+  configPath: string;
+}
+
+export interface ServerConfigFile {
+  host?: string;
+  port?: number;
+  token?: string;
+  dataDir?: string;
+  apiPrefix?: string;
+  maxBodyBytes?: number;
 }
 
 export interface StoredPhoto {

@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 import { parseConfig, helpText } from "./config.js";
 import { createPixdrawerServer } from "./server.js";
+import { runSetup } from "./setup.js";
 import { VERSION } from "./types.js";
 
-const parsed = parseConfig(process.argv.slice(2));
+const argv = process.argv.slice(2);
+const command = argv[0];
+const commandArgs = command === "setup" ? argv.slice(1) : argv;
+const parsed = parseCliConfig(commandArgs);
 
 if (parsed.shouldPrintHelp) {
   console.log(helpText());
@@ -12,6 +16,11 @@ if (parsed.shouldPrintHelp) {
 
 if (parsed.shouldPrintVersion) {
   console.log(VERSION);
+  process.exit(0);
+}
+
+if (command === "setup") {
+  await runSetup(commandArgs);
   process.exit(0);
 }
 
@@ -37,4 +46,13 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
       process.exit(0);
     });
   });
+}
+
+function parseCliConfig(argv: string[]): ReturnType<typeof parseConfig> {
+  try {
+    return parseConfig(argv);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
 }
