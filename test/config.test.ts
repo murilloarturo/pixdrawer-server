@@ -34,9 +34,19 @@ test("loads persistent config from file", async () => {
   assert.equal(config.configPath, configPath);
 });
 
-test("rejects non-localhost bind hosts", () => {
+test("allows private LAN bind hosts", () => {
+  const { config } = parseConfig(["--host", "192.168.68.59"], {});
+  assert.equal(config.host, "192.168.68.59");
+});
+
+test("allows wildcard bind host for same-Wi-Fi access", () => {
+  const { config } = parseConfig(["--host", "0.0.0.0"], {});
+  assert.equal(config.host, "0.0.0.0");
+});
+
+test("rejects public bind hosts", () => {
   assert.throws(
-    () => parseConfig(["--host", "0.0.0.0"], {}),
-    /only binds to localhost/,
+    () => parseConfig(["--host", "8.8.8.8"], {}),
+    /localhost or private LAN IPv4/,
   );
 });

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-import { parseConfig, helpText } from "./config.js";
+import { displayHostForURL, parseConfig, helpText } from "./config.js";
+import { defaultServerName, renderPixdrawerSetupQRCode } from "./appLink.js";
 import { createPixdrawerServer } from "./server.js";
 import { runSetup } from "./setup.js";
+import { renderServerStarted, terminalStyle } from "./terminalUI.js";
 import { VERSION } from "./types.js";
 
 const argv = process.argv.slice(2);
@@ -26,16 +28,41 @@ if (command === "setup") {
 
 const { config } = parsed;
 const { server } = await createPixdrawerServer(config);
+const serverURLHost = displayHostForURL(config.host);
+const apiURL = `http://${serverURLHost}:${config.port}${config.apiPrefix}`;
+const appSetup = {
+  name: defaultServerName(serverURLHost),
+  apiURL,
+  token: config.token,
+};
 
 server.listen(config.port, config.host, () => {
+  const style = terminalStyle(process.stdout);
+  const sameWifiReachable =
+    config.host !== "127.0.0.1" &&
+    config.host !== "localhost" &&
+    config.host !== "::1";
+  const tokenState = config.generatedToken
+    ? `temporary: ${config.token}`
+    : "configured";
   console.log(
-    `Pixdrawer server listening on http://${config.host}:${config.port}${config.apiPrefix}`,
+    renderServerStarted(
+      {
+        setup: appSetup,
+        bindHost: config.host,
+        dataDir: config.dataDir,
+        sameWifiReachable,
+        tokenState,
+      },
+      style,
+    ),
   );
-  console.log(`Data directory: ${config.dataDir}`);
-  if (config.generatedToken) {
-    console.log(`Generated temporary bearer token: ${config.token}`);
-  } else {
-    console.log("Bearer token configured.");
+  if (process.stdout.isTTY) {
+    console.log("");
+    console.log(
+      "Scan this QR with your iPhone to open Pixdrawer, fill the server form, and test the connection.",
+    );
+    console.log(renderPixdrawerSetupQRCode(appSetup));
   }
 });
 

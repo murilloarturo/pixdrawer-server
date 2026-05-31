@@ -43,25 +43,31 @@ pixdrawer-server setup
 pixdrawer-server
 ```
 
-The wizard writes `~/.pixdrawer-server/config.json`, creates the storage folder, prints the local API URL, and generates a bearer token if needed. The server binds to `127.0.0.1`; it does not open a Wi-Fi/LAN port.
-
-Local-only:
-
-```sh
-npm run dev -- --token pixdrawer-dev
-```
+On macOS, the wizard opens Finder so you can choose the storage folder visually. In terminal-only environments, it falls back to a typed path. The wizard writes `~/.pixdrawer-server/config.json`, creates the storage folder, prints the exact API URL and bearer token for the iPhone app, and generates a bearer token if needed. In an interactive terminal, setup and server startup also print a QR code that opens Pixdrawer directly in the Add Server form with those fields prefilled and starts a connection test. The server binds to local interfaces when a private LAN address is available, so devices on the same Wi-Fi can connect with the bearer token.
 
 Local test:
 
+```sh
+npm run dev -- --host 127.0.0.1 --token pixdrawer-dev
+```
+
+Same-Wi-Fi test:
+
 ```text
-Server URL: http://127.0.0.1:8787/api/v1
+Server URL: http://<mac-wifi-ip>:8787/api/v1
 Bearer token: pixdrawer-dev
+```
+
+The setup link has this shape:
+
+```text
+pixdrawer://server/add?url=<server-url>&token=<bearer-token>&name=<server-name>&autotest=1
 ```
 
 ## CLI Options
 
 ```sh
-pixdrawer-server --host 127.0.0.1 --port 8787 --token <token> --data-dir ~/.pixdrawer-server
+pixdrawer-server --host 0.0.0.0 --port 8787 --token <token> --data-dir ~/.pixdrawer-server
 ```
 
 Environment variables are also supported:

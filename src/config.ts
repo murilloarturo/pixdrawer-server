@@ -81,7 +81,7 @@ Usage:
   pixdrawer-server [options]
 
 Options:
-  --host <host>              Bind host. Only localhost bindings are supported. Defaults to 127.0.0.1.
+  --host <host>              Bind host. Use 0.0.0.0 for iPhone access on the same Wi-Fi.
   --port <port>              Port. Defaults to 8787.
   --token <token>            Bearer token. If omitted, a temporary token is generated.
   --data-dir <path>          Storage directory. Defaults to ~/.pixdrawer-server.
@@ -152,12 +152,55 @@ function resolvePath(value: string): string {
 
 function normalizeHost(value: string): string {
   const host = value.trim() || "127.0.0.1";
-  if (!LOCAL_HOSTS.has(host)) {
+  if (!isAllowedBindHost(host)) {
     throw new Error(
-      "Pixdrawer Server only binds to localhost. Use 127.0.0.1, localhost, or ::1.",
+      "Pixdrawer Server only binds to localhost or private LAN IPv4 addresses.",
     );
   }
   return host;
+}
+
+export function suggestedBindHost(): string {
+  return localNetworkIPv4Address() ?? "127.0.0.1";
+}
+
+export function displayHostForURL(host: string): string {
+  return host === "0.0.0.0" ? suggestedBindHost() : host;
+}
+
+function isAllowedBindHost(host: string): boolean {
+  return host === "0.0.0.0" || LOCAL_HOSTS.has(host) || isPrivateIPv4(host);
+}
+
+function localNetworkIPv4Address(): string | null {
+  for (const addresses of Object.values(os.networkInterfaces())) {
+    for (const address of addresses ?? []) {
+      if (
+        address.family === "IPv4" &&
+        !address.internal &&
+        isPrivateIPv4(address.address)
+      ) {
+        return address.address;
+      }
+    }
+  }
+  return null;
+}
+
+function isPrivateIPv4(host: string): boolean {
+  const parts = host.split(".").map((part) => Number(part));
+  if (
+    parts.length !== 4 ||
+    parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)
+  ) {
+    return false;
+  }
+
+  const [first, second] = parts;
+  if (first === 10) return true;
+  if (first === 192 && second === 168) return true;
+  if (first === 172 && second >= 16 && second <= 31) return true;
+  return false;
 }
 
 function normalizeApiPrefix(value: string): string {
