@@ -82,7 +82,8 @@ Usage:
   pixdrawer-server start [options]
   pixdrawer-server setup [options]
 
-Run without options to choose from saved server configurations or add a new one.
+Run without options, or run setup, to choose from saved server configurations or add a new one.
+Use start when you want to start directly from the selected/default configuration.
 
 Options:
   --host <host>              Bind host. Use 0.0.0.0 for iPhone access on the same Wi-Fi.
@@ -98,7 +99,8 @@ Options:
 Environment:
   PIXDRAWER_CONFIG, PIXDRAWER_HOST, PORT, PIXDRAWER_TOKEN, PIXDRAWER_DATA_DIR, PIXDRAWER_API_PREFIX
 
-Setup:
+Wizard:
+  pixdrawer-server
   pixdrawer-server setup
 `;
 }

@@ -2,7 +2,6 @@
 import { displayHostForURL, parseConfig, helpText } from "./config.js";
 import { defaultServerName } from "./appLink.js";
 import { createPixdrawerServer } from "./server.js";
-import { runSetup } from "./setup.js";
 import { resolveInteractiveStartConfig } from "./profileSelector.js";
 import {
   renderPixDrawerServerSplash,
@@ -36,19 +35,17 @@ if (parsed.shouldPrintVersion) {
   process.exit(0);
 }
 
-if (command === "setup") {
-  await runSetup(commandArgs);
-  process.exit(0);
-}
+const shouldOpenWizard = command === undefined || command === "setup";
+const shouldStartDirectly = command === "start";
 
-if (command && command !== "start") {
+if (command && !shouldOpenWizard && !shouldStartDirectly) {
   console.error(`Unknown command: ${command}`);
   console.error(helpText());
   process.exit(1);
 }
 
 const selectedConfig = await resolveInteractiveStartConfig(parsed.config, {
-  enabled: commandArgs.length === 0,
+  enabled: shouldOpenWizard,
 });
 if (!selectedConfig) {
   process.exit(0);
