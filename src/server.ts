@@ -4,7 +4,7 @@ import {
   Server,
   ServerResponse,
 } from "node:http";
-import { FileStorage, ClientError } from "./storage.js";
+import { FileStorage, ClientError, PhotoFile } from "./storage.js";
 import {
   MultipartPart,
   ServerConfig,
@@ -133,17 +133,13 @@ async function route(
   const photoMatch = routePath.match(/^\/photos\/([^/]+)(?:\/([^/]+))?$/);
   if (photoMatch) {
     const [, photoId, child] = photoMatch;
-    if (req.method === "GET" && child === "file") {
+    if ((req.method === "GET" || req.method === "HEAD") && child === "file") {
       const file = await storage.getPhotoFile(photoId);
       if (!file) {
         sendJSON(res, 404, { error: "not_found" });
         return;
       }
-      res.writeHead(200, {
-        "Content-Type": file.mediaType,
-        "Content-Disposition": `inline; filename="${file.filename}"`,
-      });
-      file.stream.pipe(res);
+      sendPhotoFile(req, res, file);
       return;
     }
 
@@ -251,6 +247,91 @@ function requestOrigin(req: IncomingMessage): string {
 
 function authorized(config: ServerConfig, req: IncomingMessage): boolean {
   return req.headers.authorization === `Bearer ${config.token}`;
+}
+
+function sendPhotoFile(
+  req: IncomingMessage,
+  res: ServerResponse,
+  file: PhotoFile,
+): void {
+  const headers = {
+    "Content-Type": file.mediaType,
+    "Content-Disposition": `inline; filename="${file.filename}"`,
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "private, max-age=60",
+  };
+  const range = parseByteRange(req.headers.range, file.size);
+  if (range?.kind === "invalid") {
+    res.writeHead(416, {
+      ...headers,
+      "Content-Range": `bytes */${file.size}`,
+    });
+    res.end();
+    return;
+  }
+
+  if (range?.kind === "partial") {
+    const contentLength = range.end - range.start + 1;
+    res.writeHead(206, {
+      ...headers,
+      "Content-Length": String(contentLength),
+      "Content-Range": `bytes ${range.start}-${range.end}/${file.size}`,
+    });
+    if (req.method === "HEAD") {
+      res.end();
+      return;
+    }
+    file.createStream({ start: range.start, end: range.end }).pipe(res);
+    return;
+  }
+
+  res.writeHead(200, {
+    ...headers,
+    "Content-Length": String(file.size),
+  });
+  if (req.method === "HEAD") {
+    res.end();
+    return;
+  }
+  file.createStream().pipe(res);
+}
+
+function parseByteRange(
+  header: string | undefined,
+  size: number,
+):
+  | { kind: "partial"; start: number; end: number }
+  | { kind: "invalid" }
+  | null {
+  if (!header) return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!match || size < 1) return { kind: "invalid" };
+
+  const [, startText, endText] = match;
+  if (startText === "" && endText === "") return { kind: "invalid" };
+
+  if (startText === "") {
+    const suffixLength = Number(endText);
+    if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) {
+      return { kind: "invalid" };
+    }
+    const start = Math.max(size - suffixLength, 0);
+    return { kind: "partial", start, end: size - 1 };
+  }
+
+  const start = Number(startText);
+  const requestedEnd = endText === "" ? size - 1 : Number(endText);
+  if (
+    !Number.isSafeInteger(start) ||
+    !Number.isSafeInteger(requestedEnd) ||
+    start < 0 ||
+    requestedEnd < start ||
+    start >= size
+  ) {
+    return { kind: "invalid" };
+  }
+
+  return { kind: "partial", start, end: Math.min(requestedEnd, size - 1) };
 }
 
 async function readBody(

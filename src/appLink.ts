@@ -28,6 +28,7 @@ export function pixdrawerServerSetupSummary(setup: PixdrawerAppSetup): string {
 
 export function renderPixdrawerSetupQRCode(setup: PixdrawerAppSetup): string {
   let rendered = "";
+  qrcode.setErrorLevel("H");
   qrcode.generate(
     pixdrawerServerDeepLink(setup),
     { small: true },

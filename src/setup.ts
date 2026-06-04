@@ -8,12 +8,17 @@ import { createInterface } from "node:readline/promises";
 import { stdin as defaultInput, stdout as defaultOutput } from "node:process";
 import { promisify } from "node:util";
 import { displayHostForURL, parseConfig, suggestedBindHost } from "./config.js";
-import { defaultServerName, renderPixdrawerSetupQRCode } from "./appLink.js";
+import { defaultServerName } from "./appLink.js";
 import {
   renderSetupComplete,
   renderSetupIntro,
   terminalStyle,
 } from "./terminalUI.js";
+import {
+  profileFromConfig,
+  requiredConfigFile,
+  saveProfile,
+} from "./profiles.js";
 import { ServerConfigFile } from "./types.js";
 
 const execFileAsync = promisify(execFile);
@@ -36,6 +41,9 @@ export async function runSetup(
     const host =
       interactive && suggestedHost !== "127.0.0.1" ? "0.0.0.0" : config.host;
     const serverURLHost = displayHostForURL(host);
+    const profileName = interactive
+      ? await ask(rl, "Server name", defaultServerName(serverURLHost))
+      : defaultServerName(serverURLHost);
     const port = interactive
       ? await askNumber(rl, "Port", config.port)
       : config.port;
@@ -45,14 +53,17 @@ export async function runSetup(
       ? await ask(rl, "Bearer token", tokenDefault)
       : tokenDefault;
 
-    const configFile: Required<ServerConfigFile> = {
+    const setupConfig = {
+      ...config,
+      profileName,
       host,
       port,
       token,
+      generatedToken: false,
       dataDir,
-      apiPrefix: config.apiPrefix,
-      maxBodyBytes: config.maxBodyBytes,
     };
+    const configFile: Required<ServerConfigFile> =
+      requiredConfigFile(setupConfig);
 
     await mkdir(dirname(config.configPath), { recursive: true });
     await mkdir(dataDir, { recursive: true });
@@ -60,10 +71,14 @@ export async function runSetup(
       config.configPath,
       `${JSON.stringify(configFile, null, 2)}\n`,
     );
+    await saveProfile(
+      config.configPath,
+      profileFromConfig(setupConfig, profileName),
+    );
 
     const apiURL = `http://${serverURLHost}:${port}${config.apiPrefix}`;
     const setupSummary = {
-      name: defaultServerName(serverURLHost),
+      name: profileName,
       apiURL,
       token,
     };
@@ -81,9 +96,6 @@ export async function runSetup(
         style,
       ),
     );
-    if (interactive) {
-      print(output, `${renderPixdrawerSetupQRCode(setupSummary)}\n`);
-    }
   } finally {
     rl.close();
   }

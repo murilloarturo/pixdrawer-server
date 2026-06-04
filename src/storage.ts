@@ -6,6 +6,7 @@ import {
   readFile,
   rename,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
@@ -26,9 +27,13 @@ import {
 } from "./types.js";
 
 export interface PhotoFile {
-  stream: NodeJS.ReadableStream;
+  createStream: (range?: {
+    start: number;
+    end: number;
+  }) => NodeJS.ReadableStream;
   mediaType: string;
   filename: string;
+  size: number;
 }
 
 export class FileStorage {
@@ -150,10 +155,12 @@ export class FileStorage {
     if (!photo) return null;
     const filePath = await this.photoFilePath(photo);
     if (!filePath) return null;
+    const fileStats = await stat(filePath);
     return {
-      stream: createReadStream(filePath),
+      createStream: (range) => createReadStream(filePath, range),
       mediaType: photo.media_type,
       filename: photo.filename,
+      size: fileStats.size,
     };
   }
 

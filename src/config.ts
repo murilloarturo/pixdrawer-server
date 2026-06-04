@@ -78,7 +78,11 @@ export function helpText(): string {
   return `pixdrawer-server ${VERSION}
 
 Usage:
-  pixdrawer-server [options]
+  pixdrawer-server
+  pixdrawer-server start [options]
+  pixdrawer-server setup [options]
+
+Run without options to choose from saved server configurations or add a new one.
 
 Options:
   --host <host>              Bind host. Use 0.0.0.0 for iPhone access on the same Wi-Fi.
